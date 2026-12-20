@@ -1,0 +1,176 @@
+# Time Series Launch Telemetry
+
+**55 launches. 2,440,610 rows. 17 documented data-quality findings, 2 of them
+critical — each with a test that reproduces it.**
+
+Rocket-launch telemetry harmonised from three upstream GitHub repositories, plus
+the audit that came with it. The audit turned out to be the interesting part.
+
+**Data:** [kaggle.com/datasets/trevoragankarch/time-series-launch-telemetry](https://www.kaggle.com/datasets/trevoragankarch/time-series-launch-telemetry)
+**This repo:** the code, the notebooks and the evidence. The payload is not committed — see [Running it](#running-it).
+
+---
+
+## The two critical findings
+
+### 1. The published derived data contradicts the code that produced it
+
+`analyse_raw_telemetry.py` computes the flight-path angle as:
+
+```python
+ratio = max(-1, min(vertical_velocity[i] / velocity[i], 1))
+angle.append(asin(ratio))
+```
+
+`asin` returns values in [−90°, +90°]. Downrange is then integrated as
+`Σ v·cos(angle)·dt`, and `cos(θ) ≥ 0` across that whole range. **The published
+downrange series cannot decrease.**
+
+Six launches' published `analysed.json` files do exactly that:
+
+| launch | downrange peak | downrange final | decreasing steps |
+|---|---|---|---|
+| NROL-76 | 76.4 km | −6.2 km | 328 |
+| SAOCOM 1A | 62.6 km | 1.3 km | 257 |
+| SpaceX CRS-11 | 91.3 km | −6.5 km | 246 |
+| SpaceX CRS-12 | 87.9 km | −6.4 km | 246 |
+| X-37B OTV-5 | 75.5 km | −4.7 km | 280 |
+| ZUMA | 87.6 km | −3.4 km | 266 |
+
+All six are boost-back profiles, where the booster genuinely does fly home — so
+the *data* is plausibly right and the *code* is what changed. The shipped derived
+files were produced by a version of the script that is not the one in the repo.
+
+### 2. Derived files were copied between launches
+
+Four `analysis.json` files are byte-identical across two flights each. At most one
+member of each pair can be correct, and apogee says which:
+
+| launch | own telemetry apogee | shared analysis apogee | verdict |
+|---|---|---|---|
+| dm-2 | 202 km | 202 km | owner |
+| starlink-7 | 224 km | 202 km | **carries DM-2's data** |
+| starlink-8 | 224 km | 219 km | owner |
+| gps-iii-sv03 | 170 km | 219 km | **carries Starlink-8's data** |
+
+## The high-severity ones
+
+**The speed column is km/h, not m/s, and nothing says so.** Earth's escape
+velocity at the surface is 11,186 m/s. Read as m/s, every one of source 2's seven
+launches exceeds it — ANASIS-II at 35,856 would be leaving the solar system. Read
+as km/h they become 9,960 m/s (GTO) and 7,503 m/s (DM-2, textbook LEO). Three
+independent confirmations, including SpaceXtract's own source dividing the webcast
+readout by 3.6, and 3.1% agreement with the other source on peak speed.
+
+**The "30 fps" layer is not uniformly sampled.** Modal inter-sample interval is
+1/30 s in 98 of 102 series, so the capture rate is real — but the *effective* rate
+averages 22.2 fps and 64 of 102 series lose frames to OCR dropout. Worst is 0.42
+effective fps. Any model assuming uniform spacing is silently mis-sampled.
+
+**`phase.json` ships in two incompatible schemas.** Five launches use `time`/`phase`
+with mission-elapsed times; two use `TIME`/`PHASE` with *countdown* times
+(`"T-00:00:03"` = three seconds before liftoff). One file mixes both internally. A
+loader assuming one schema emits 108 all-null rows and quietly discards those
+flights' pre-launch timeline.
+
+**Stage detection can never report stage 2.** `Templates/dm-1/1080p/stage1.png` has
+a maximum pixel value of **2**, so it is all-zero after the threshold `BaseExtract`
+hard-codes at 150, and `TM_CCOEFF_NORMED` against an all-zero template degenerates
+to 1.0 everywhere. `index(max(scores))` always returns stage 1. That is the root
+cause of the stage mixing that Telemetry-Data's own README warns about.
+
+[All 17 findings, with severity and evidence →](docs/QUALITY_REPORT.md)
+
+## Reproducibility
+
+Not asserted — measured, in the notebooks, against the payload.
+
+| | result |
+|---|---|
+| Published `analysed.json` re-derived from its own raw telemetry | **46/46 launches**; velocity to <0.02% worst-case median |
+| Atmosphere model | COESA-1976, all 8 layer base pressures to **<0.032%** vs the published table |
+| OCR pipeline end to end | **220/220** fields on frames synthesised from the repo's own templates |
+| Notebook checks | **64 pass**, in all three layouts, and against files downloaded back from Kaggle |
+
+Upstream's `analyse_raw_telemetry.py` cannot run as shipped: it imports `skaero`,
+which is gone from PyPI. `src/ltdata/coesa.py` replaces it. A second upstream bug —
+`find_angle_graph` seeding with `angle[-1]` on an empty list when the first
+resampled velocity is 0 — blocks **29 of 46** launches; both patches are in
+`src/ltdata/spacextract_analysis.py` with a documented change list, and the
+unmodified original is preserved in `vendor/` so you can diff them.
+
+## Layout
+
+```
+notebooks/                     three notebooks, one per source (clean, runnable)
+results/                       the same notebooks executed — outputs and plots, rendered by GitHub
+src/ltdata/
+  coesa.py                     COESA-1976 atmosphere model (replaces the dead skaero)
+  loaders.py                   loaders for all three sources, defects and all
+  spacextract_analysis.py      vendored + patched upstream analysis pipeline
+pathfix.py                     finds the payload in any layout; lazy by design
+build_dataset.py               the whole pipeline, from three checkouts to a payload
+make_notebooks.py              generates the notebooks
+run_notebooks.py               executes them headlessly and reports pass/fail
+verify_layouts.py              proves the notebooks work in all three payload layouts
+fetch_data.py                  pulls the payload from Kaggle
+tests/                         atmosphere model vs the published standard
+vendor/                        unmodified upstream sources, for diffing
+docs/                          dataset card, quality report, licence and provenance
+```
+
+## Running it
+
+```bash
+pip install -r requirements.txt
+python fetch_data.py                  # -> ./payload  (needs Kaggle credentials)
+jupyter lab notebooks/01_telemetry_data.ipynb
+```
+
+The notebooks find the payload automatically. If it is somewhere unusual, set
+`LT_ROOT`. On Kaggle they need no configuration at all — `pathfix.py` knows
+`/kaggle/input/time-series-launch-telemetry`.
+
+To rebuild the payload from scratch instead of downloading it:
+
+```bash
+git clone https://github.com/shahar603/Telemetry-Data      /tmp/spx/Telemetry-Data
+git clone https://github.com/R4yGM/SpaceXTelemetry-Api     /tmp/spx/SpaceXTelemetry-Api
+git clone https://github.com/shahar603/SpaceXtract         /tmp/spx/SpaceXtract
+
+python build_dataset.py \
+    --telemetry-data      /tmp/spx/Telemetry-Data \
+    --spacextelemetry-api /tmp/spx/SpaceXTelemetry-Api \
+    --spacextract         /tmp/spx/SpaceXtract \
+    --out dataset --kaggle-staging kaggle_upload
+```
+
+Three things worth knowing before you touch this:
+
+- **`dir_mode` cannot nest folders.** Kaggle's API identifies uploads by basename
+  only, so the payload is flattened and deep trees ship as `.zip`. Kaggle then
+  auto-extracts an uploaded zip into a folder named after the zip — so an internal
+  top-level directory doubles it (`SpaceXtract/SpaceXtract/`).
+- **A `KGAT_` key goes in `KAGGLE_API_TOKEN`, not `KAGGLE_KEY`.** With `KAGGLE_KEY`
+  authentication succeeds and metadata calls work, but blob uploads 401.
+- **`verify_layouts.py` is the regression gate.** It runs all three notebooks
+  against the nested layout, the flat+zip layout, and the server-extracted layout.
+  `pathfix.py` is deliberately lazy so a notebook never pays for an archive it does
+  not read; that property is what the third layout tests.
+
+## Sources
+
+| Repository | Licence | Contribution |
+|---|---|---|
+| [shahar603/Telemetry-Data](https://github.com/shahar603/Telemetry-Data) | Public domain | 48 launches, 30 fps + 1 Hz derived |
+| [R4yGM/SpaceXTelemetry-Api](https://github.com/R4yGM/SpaceXTelemetry-Api) | **None** | 7 launches + a broadcast caption track |
+| [shahar603/SpaceXtract](https://github.com/shahar603/SpaceXtract) | MIT | the OCR + analysis tool behind source 1 |
+
+This repository is MIT-licensed **for the code only**. The telemetry is not
+licensed to you by anything here — one upstream publishes no licence at all, which
+is why the payload is not committed to this repo. Read
+[docs/LICENSE_AND_PROVENANCE.md](docs/LICENSE_AND_PROVENANCE.md) before
+redistributing any of it.
+
+"SpaceX" and mission names belong to their owners. This project is unaffiliated
+and unendorsed.

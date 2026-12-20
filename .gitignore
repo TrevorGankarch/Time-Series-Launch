@@ -1,0 +1,20 @@
+# Payload — fetched from Kaggle with ./fetch_data.py, never committed
+dataset/
+kaggle_upload/
+_lt_cache/
+data/telemetry_*.parquet
+
+# Generated
+executed/
+results/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+*.egg-info/
+.pytest_cache/
+
+# Local
+.env
+.venv/
+venv/
+.DS_Store

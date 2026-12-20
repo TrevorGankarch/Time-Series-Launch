@@ -1,0 +1,21 @@
+# Tested on Python 3.12 with the versions in parentheses.
+# Lower versions will probably work but are untested; the audit's numbers
+# were produced with these.
+
+pandas>=2.2          # tested 3.1.2
+numpy>=1.26          # tested 2.5.5
+scipy>=1.12          # tested 1.18.1
+matplotlib>=3.8      # tested 3.11.2
+pyarrow>=15.0        # tested 26.0.1  (telemetry_raw.parquet)
+opencv-python>=4.9   # tested 5.1.0   (notebook 03 only: OCR pipeline)
+
+# Notebook generation and headless execution
+nbformat>=5.9        # tested 5.11.1
+nbclient>=0.10       # tested 0.11.0
+ipykernel>=6.29
+
+# Fetching the payload from Kaggle (optional; only fetch_data.py needs it)
+kaggle>=1.6          # tested 2.2.5
+
+# NOTE: upstream analyse_raw_telemetry.py imports `skaero`, which is gone from
+# PyPI. That is why this repo ships ltdata/coesa.py instead. Do not add skaero.

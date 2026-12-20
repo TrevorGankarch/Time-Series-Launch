@@ -1,0 +1,20 @@
+{
+  "title": "Time Series Launch Telemetry",
+  "id": "trevoragankarch/time-series-launch-telemetry",
+  "isPrivate": false,
+  "subtitle": "55 launches of rocket telemetry, fully audited: 17 findings, 2 critical",
+  "description": "Rocket-launch telemetry for time-series research, harmonised from three upstream GitHub repositories (shahar603/Telemetry-Data, R4yGM/SpaceXTelemetry-Api, shahar603/SpaceXtract). 55 launches, 2.44M rows, ~30fps raw plus 1Hz derived physical channels, 690 hand-marked flight events and a broadcast caption track.\n\nWhat makes this dataset different is the audit. Every claim is produced by code in the notebooks, not copied from upstream docs - and where upstream docs are wrong, it says so and ships the evidence. 17 findings (2 critical, 7 high), each with a reproducible test:\n\n- CRITICAL: 6 launches have published downrange that DECREASES, which their own analysis code cannot produce (asin bounds the flight-path angle to +/-90 deg, so cos>=0, so the integral is monotone). The shipped derived data contradicts its shipped generator.\n- CRITICAL: 4 derived analysis.json files are byte-identical across different flights. Apogee attribution identifies which 2 launches carry another flight's data.\n- HIGH: the speed column is km/h, not m/s. Read as m/s all 7 launches exceed Earth escape velocity. Confirmed 3 independent ways, including 3.1% agreement with a second source.\n- HIGH: the '30 fps' layer is not uniformly sampled - modal interval is 1/30s but effective rate averages 22.2fps due to OCR frame drops.\n- HIGH: phase.json ships in two incompatible schemas (key casing AND countdown vs mission-elapsed time), one file mixing both internally.\n- HIGH: an OCR template has max pixel value 2, so stage detection can never report stage 2 - the root cause of the stage mixing upstream warns about.\n\nAll 46 published analysed.json files are re-derived from their own raw telemetry (velocity to <0.02% worst case). A COESA-1976 atmosphere model replaces the unavailable skaero dependency, validated to <0.032% against the published standard table. The OCR pipeline is run end to end: 220/220 fields extracted correctly.\n\nIncludes a model-ready masked tensor, full provenance/licence analysis (one source has NO licence), and three notebooks - one per source - that pass 64 automated checks.",
+  "keywords": [
+    "engineering",
+    "physics",
+    "classification",
+    "clustering",
+    "json"
+  ],
+  "resources": [],
+  "licenses": [
+    {
+      "name": "other"
+    }
+  ]
+}
