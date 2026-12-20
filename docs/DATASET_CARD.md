@@ -84,8 +84,10 @@ license, upstream_url`.
 
 ### `model_array.npz`
 
-`X` (46, 690, 8) float32, `mask` (46, 690) bool, `launches` (46,), `channels` (8,).
-Every launch on a common 1 Hz grid, zero-padded, with an explicit validity mask.
+`X` (46, 627, 8) float32, `mask` (46, 627) bool, `launches` (46,), `channels` (8,).
+Every launch on a common 1 Hz grid out to the longest mission (626 s), zero-padded,
+with an explicit validity mask. The timestep dimension is derived from the data, so
+rebuilding on a different payload width can change it.
 Valid fraction ≈ 7% — **the mask is not optional.**
 
 ## Collection

@@ -21,3 +21,7 @@ __pycache__/
 .venv/
 venv/
 .DS_Store
+
+# Notebook output artifacts (regenerated on every run)
+audit_results_*.csv
+model_array.npz

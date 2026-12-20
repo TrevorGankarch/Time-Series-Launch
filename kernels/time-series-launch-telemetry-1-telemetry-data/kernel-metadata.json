@@ -1,0 +1,18 @@
+{
+  "id": "trevoragankarch/time-series-launch-telemetry-1-telemetry-data",
+  "title": "Time Series Launch Telemetry 1 Telemetry-Data",
+  "code_file": "01_telemetry_data.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": false,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "machine_shape": "",
+  "dataset_sources": [
+    "trevoragankarch/time-series-launch-telemetry"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

@@ -7,7 +7,14 @@ Rocket-launch telemetry harmonised from three upstream GitHub repositories, plus
 the audit that came with it. The audit turned out to be the interesting part.
 
 **Data:** [kaggle.com/datasets/trevoragankarch/time-series-launch-telemetry](https://www.kaggle.com/datasets/trevoragankarch/time-series-launch-telemetry)
+**Run it on Kaggle, no setup:** [1 · Telemetry-Data](https://www.kaggle.com/code/trevoragankarch/time-series-launch-telemetry-1-telemetry-data) ·
+[2 · SpaceXTelemetry-Api](https://www.kaggle.com/code/trevoragankarch/time-series-launch-telemetry-2-spacextelemetry-api) ·
+[3 · The OCR pipeline](https://www.kaggle.com/code/trevoragankarch/time-series-launch-telemetry-3-ocr-pipeline)
 **This repo:** the code, the notebooks and the evidence. The payload is not committed — see [Running it](#running-it).
+
+All three notebooks run on Kaggle against the attached dataset and emit their
+checks table as a downloadable output — currently **64/64 checks passing** on
+Kaggle's own servers, not just locally.
 
 ---
 
@@ -118,11 +125,40 @@ pathfix.py                        finds the payload in any layout; lazy by desig
 build_dataset.py                  the whole pipeline, from three checkouts to a payload
 run_notebooks.py                  executes the notebooks headlessly, reports pass/fail
 verify_layouts.py                 the regression gate (see below)
+kernels/                          the three notebooks as Kaggle Kernels (kernel-metadata.json each)
 fetch_data.py                     pulls the payload from Kaggle
 tests/                            atmosphere model vs the published standard
 vendor/                           unmodified upstream sources, for diffing
 docs/                             dataset card, quality report, licence and provenance
 ```
+
+### Kaggle Kernels
+
+`kernels/` holds the three notebooks as publishable Kaggle Kernels, each declaring
+the dataset as a `dataset_sources` entry, so they appear on the dataset's **Code**
+tab and anyone can hit *Copy and Edit* and run them with zero setup. They run
+offline — no internet, no GPU.
+
+```bash
+python make_notebooks.py && python sync_kernels.py     # notebooks/ -> kernels/
+kaggle kernels push -p kernels/<slug>
+kaggle kernels status trevoragankarch/<slug>
+```
+
+Getting these to run surfaced three bugs that every local test passed, which is
+why `verify_layouts.py` grew the Kaggle-shaped gates it has today:
+
+| what broke | why local tests missed it |
+|---|---|
+| setup cell mixed `Path` with `str`, so `_c / "pathfix.py"` raised `TypeError` | the string candidate is only reached when cwd isn't the payload — i.e. only on Kaggle |
+| notebook 01 wrote `model_array.npz` into the dataset root | Kaggle mounts the dataset **read-only**; a writable local payload never notices |
+| payload assumed to be at `/kaggle/input/<slug>` | kernels declaring datasources get `/kaggle/input/datasets/<owner>/<slug>` |
+| `SpaceXtract/__init__` imports `streamlink` to download video | installed locally; the notebook never downloads video, so it is now stubbed |
+
+Two Kaggle API constraints worth knowing: a kernel **title must slugify to its
+`id`** (em-dashes and periods do not survive slugification, and a 57-character
+title is rejected with a bare 400), and `kernels pull` returns the *source*
+notebook, not the executed one — use `kernels output` to get artifacts back.
 
 ### The notebooks are generated — edit the `.py`
 

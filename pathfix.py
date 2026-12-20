@@ -135,7 +135,7 @@ class Context:
 
 
 def find_root(required=True):
-    for cand in _CANDIDATES:
+    for cand in _candidates():
         if not cand:
             continue
         p = Path(cand).resolve()
@@ -144,11 +144,52 @@ def find_root(required=True):
         if nested or flat:
             return Context(p, nested)
     if required:
+        # Say where the payload actually is, not just where we guessed. Without
+        # this, debugging a Kaggle mount means guessing at the shape and
+        # re-pushing for every attempt.
+        found = []
+        try:
+            for depth in range(1, 7):
+                for q in _KAGGLE_INPUT.glob("/".join(["*"] * depth) + "/quality_flags.csv"):
+                    found.append(str(q.parent))
+        except OSError:
+            pass
+        tree = []
+        try:
+            for d in sorted(_KAGGLE_INPUT.rglob("*"))[:60]:
+                tree.append(("d " if d.is_dir() else "  ") + str(d.relative_to(_KAGGLE_INPUT)))
+        except OSError:
+            pass
         raise FileNotFoundError(
             "Could not locate the Time Series Launch Telemetry dataset. Tried:\n  " +
-            "\n  ".join(str(c) for c in _CANDIDATES if c) +
+            "\n  ".join(str(c) for c in _candidates() if c) +
+            "\nquality_flags.csv found at: " + (", ".join(found) or "nowhere under " + str(_KAGGLE_INPUT)) +
+            "\nTree under " + str(_KAGGLE_INPUT) + ":\n  " + "\n  ".join(tree[:60]) +
             "\nSet LT_ROOT to the dataset directory.")
     return None
+
+
+def _candidates():
+    """Candidate roots, cheapest first.
+
+    The /kaggle/input globs matter: Kaggle names the mount after the dataset
+    slug, and a kernel that assumes the name breaks the moment that assumption
+    is wrong. Looking for a marker file costs one glob and removes the guess.
+    """
+    out = list(_CANDIDATES)
+    # Kaggle's mount path is not stable across kernel types: a single-dataset
+    # kernel historically got /kaggle/input/<slug>, while kernels declaring
+    # datasource types get /kaggle/input/datasets/<owner>/<slug>. Search a few
+    # levels for a marker file instead of hard-coding a shape. Bounded depth
+    # because rglob would walk all 300+ files of the payload on every import.
+    for depth in range(1, 5):
+        pattern = "/".join(["*"] * depth)
+        for marker in ("quality_flags.csv", "launches.csv"):
+            try:
+                out += [str(q.parent) for q in _KAGGLE_INPUT.glob(f"{pattern}/{marker}")]
+            except OSError:
+                pass
+    return out
 
 
 def install():

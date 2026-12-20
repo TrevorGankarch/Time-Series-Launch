@@ -30,8 +30,10 @@
 # | 03 | SpaceXtract | MIT | the OCR pipeline runs and scores 100%; the analysis pipeline reproduces all 46 published `analysed.json`; two upstream bugs |
 
 # %%
-import json, os, sys, hashlib, warnings
+import json, os, sys, types, warnings
 from pathlib import Path
+
+_iterdir = Path.iterdir
 
 import numpy as np
 import pandas as pd
@@ -51,19 +53,55 @@ _here = Path.cwd()
 # only candidate that exists when the notebook runs from /kaggle/working.
 # LT_KAGGLE_INPUT mirrors Kaggle's /kaggle/input so the Kaggle code path can be
 # exercised off-platform; it defaults to the real thing.
+# LT_KAGGLE_INPUT mirrors Kaggle's /kaggle/input so the Kaggle code path can be
+# exercised off-platform; it defaults to the real thing.
 _input = Path(os.environ.get("LT_KAGGLE_INPUT", "/kaggle/input"))
 _candidates = [_here, _here / "dataset", _here / "kaggle_upload", _here.parent,
                _here.parent / "dataset", _input / "time-series-launch-telemetry"]
+# LT_ROOT has to be honoured here too, not just inside pathfix: this loop runs
+# first to make `import pathfix` work, so an LT_ROOT that pathfix alone reads
+# fails before pathfix is ever imported.
+if os.environ.get("LT_ROOT"):
+    _candidates.insert(0, Path(os.environ["LT_ROOT"]))
+# Then anything under the input dir that IS the payload. Kaggle names the mount
+# after the dataset slug, which is usually but not always what you expect, so
+# look for a marker file rather than trusting the name.
+# Kaggle's mount path varies by kernel type: /kaggle/input/<slug> or
+# /kaggle/input/datasets/<owner>/<slug>. Search a bounded depth for a marker
+# file rather than assuming either shape.
+for _d in range(1, 5):
+    for _m in ("quality_flags.csv", "pathfix.py"):
+        try:
+            _candidates += sorted(q.parent for q in _input.glob("/".join(["*"] * _d) + "/" + _m))
+        except OSError:
+            pass
+
+_found = None
 for _c in map(Path, _candidates):
-    if (_c / "pathfix.py").exists():
-        sys.path.insert(0, str(_c)); break
-else:
+    try:
+        if (_c / "pathfix.py").exists():
+            _found = _c; break
+    except OSError:
+        pass
+if _found is None:
+    _listing = {}
+    for _d in (_here, _input):
+        try:
+            _listing[str(_d)] = sorted(p.name for p in _iterdir(_d))[:20]
+        except OSError as _e:
+            _listing[str(_d)] = f"<{_e.__class__.__name__}>"
     raise RuntimeError(
-        "pathfix.py not found in: " + ", ".join(str(c) for c in _candidates) +
-        ". Copy pathfix.py next to the payload, or set LT_ROOT.")
+        "pathfix.py not found. Checked: " + ", ".join(str(c) for c in _candidates) +
+        "\nDirectory contents: " + json.dumps(_listing) +
+        "\nAttach the dataset, or set LT_ROOT to it.")
+sys.path.insert(0, str(_found))
 import pathfix
 CTX = pathfix.install()
 ROOT, DATA, QC = CTX.root, CTX.DATA, CTX.QC
+# Anything a notebook writes goes to OUT, never to ROOT: on Kaggle the dataset is
+# mounted read-only at /kaggle/input/..., so writing to ROOT raises.
+OUT = Path(os.environ.get("LT_OUT", Path.cwd()))
+OUT.mkdir(parents=True, exist_ok=True)
 print(f"dataset root : {ROOT}  ({'nested' if CTX.nested else 'flat/Kaggle'} layout)")
 print(f"pandas {pd.__version__} | numpy {np.__version__}")
 
@@ -74,11 +112,17 @@ def check(name, ok, detail=""):
     print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"  [{detail}]" if detail else ""))
     return bool(ok)
 
-def summary(title="Checks"):
+def summary(title="Checks", artifact=None):
     df = pd.DataFrame(CHECKS, columns=["check", "passed", "detail"])
     print("\n" + "=" * 78)
     print(f"{title}: {df.passed.sum()}/{len(df)} passed")
     print("=" * 78)
+    # Emit the checks table as an output artifact before asserting, so a failing
+    # run still leaves the evidence behind. On Kaggle this lands in the kernel's
+    # Output section, where it is downloadable and proves what actually ran.
+    if artifact:
+        df.to_csv(OUT / artifact, index=False)
+        print(f"wrote {OUT / artifact}")
     if not df.passed.all():
         print(df[~df.passed].to_string(index=False))
         raise AssertionError(f"{(~df.passed).sum()} check(s) failed")
@@ -89,6 +133,23 @@ def summary(title="Checks"):
 sys.path.insert(0, str(CTX.code()))       # makes `import ltdata` work
 SX = CTX.spacextract()
 sys.path.insert(0, str(SX / "src"))
+
+# `SpaceXtract/__init__.py` imports extract_video, which imports streamlink to
+# download YouTube VODs. This notebook never downloads anything -- it synthesises
+# frames from the repository's own templates -- so streamlink is only needed to
+# exist. Stubbing it keeps the kernel offline and reproducible instead of
+# pulling a media-stack dependency in to satisfy an import.
+try:
+    import streamlink  # noqa: F401
+except ImportError:
+    _stub = types.ModuleType("streamlink")
+    def _no_stream(*a, **k):
+        raise NotImplementedError(
+            "streamlink is stubbed: this notebook reads synthesised frames, not video")
+    _stub.streamlink = _no_stream
+    sys.modules["streamlink"] = _stub
+    print("streamlink stubbed (only needed by SpaceXtract's package __init__)")
+
 from SpaceXtract import general_extract  # noqa: E402
 import cv2                                # noqa: E402
 from ltdata import coesa, spacextract_analysis as A   # noqa: E402
@@ -480,4 +541,5 @@ check("the patch is what makes most launches reproducible",
 # ## Summary
 
 # %%
-summary('Notebook 03 — SpaceXtract')
+summary('Notebook 03 — SpaceXtract', artifact='audit_results_03_spacextract.csv')
+# (artifact name is the kernel output file)

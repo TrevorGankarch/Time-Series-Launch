@@ -1,0 +1,18 @@
+{
+  "id": "trevoragankarch/time-series-launch-telemetry-2-spacextelemetry-api",
+  "title": "Time Series Launch Telemetry 2 SpaceXTelemetry-Api",
+  "code_file": "02_spacextelemetry_api.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": false,
+  "enable_gpu": false,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "machine_shape": "",
+  "dataset_sources": [
+    "trevoragankarch/time-series-launch-telemetry"
+  ],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}
