@@ -107,9 +107,16 @@ def run_kaggle_context(tmp: Path) -> bool:
     return subprocess.call([PY, str(script)], cwd=str(working), env=env) == 0
 
 
+def check_sources_in_sync() -> bool:
+    """The .py files are the source of truth; fail if a committed .ipynb drifted."""
+    print("\n### notebook .py sources vs committed .ipynb")
+    rc = subprocess.call([PY, "make_notebooks.py", "--check"], cwd=str(REPO))
+    return rc == 0
+
+
 def main():
     tmp = Path(tempfile.mkdtemp(prefix="ltverify-"))
-    results = {}
+    results = {"sources-in-sync": check_sources_in_sync()}
 
     # nested: run the repo's own notebooks against dataset/
     results["nested"] = run("nested (repo dataset/)", REPO / "dataset",

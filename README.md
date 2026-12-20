@@ -102,22 +102,44 @@ unmodified original is preserved in `vendor/` so you can diff them.
 ## Layout
 
 ```
-notebooks/                     three notebooks, one per source (clean, runnable)
-results/                       the same notebooks executed — outputs and plots, rendered by GitHub
+notebooks/
+  01_telemetry_data.py            THE CODE — real Python, one file per notebook
+  02_spacextelemetry_api.py
+  03_spacextract_pipeline.py
+  *.ipynb                         generated from the .py above; do not hand-edit
+results/                          the notebooks executed — outputs and plots, rendered by GitHub
 src/ltdata/
-  coesa.py                     COESA-1976 atmosphere model (replaces the dead skaero)
-  loaders.py                   loaders for all three sources, defects and all
-  spacextract_analysis.py      vendored + patched upstream analysis pipeline
-pathfix.py                     finds the payload in any layout; lazy by design
-build_dataset.py               the whole pipeline, from three checkouts to a payload
-make_notebooks.py              generates the notebooks
-run_notebooks.py               executes them headlessly and reports pass/fail
-verify_layouts.py              proves the notebooks work in all three payload layouts
-fetch_data.py                  pulls the payload from Kaggle
-tests/                         atmosphere model vs the published standard
-vendor/                        unmodified upstream sources, for diffing
-docs/                          dataset card, quality report, licence and provenance
+  coesa.py                        COESA-1976 atmosphere model (replaces the dead skaero)
+  loaders.py                      loaders for all three sources, defects and all
+  spacextract_analysis.py         vendored + patched upstream analysis pipeline
+nbcells.py                        percent-format reader/writer the generator uses
+make_notebooks.py                 notebooks/*.py -> notebooks/*.ipynb
+pathfix.py                        finds the payload in any layout; lazy by design
+build_dataset.py                  the whole pipeline, from three checkouts to a payload
+run_notebooks.py                  executes the notebooks headlessly, reports pass/fail
+verify_layouts.py                 the regression gate (see below)
+fetch_data.py                     pulls the payload from Kaggle
+tests/                            atmosphere model vs the published standard
+vendor/                           unmodified upstream sources, for diffing
+docs/                             dataset card, quality report, licence and provenance
 ```
+
+### The notebooks are generated — edit the `.py`
+
+Each notebook's source of truth is a jupytext **percent-format** Python file:
+markdown cells commented, code cells plain Python between `# %%` markers. That is
+what you read, grep, lint and diff; the `.ipynb` is just JSON wrapping so Jupyter
+and GitHub have something to render.
+
+```bash
+python make_notebooks.py           # notebooks/*.py -> notebooks/*.ipynb
+python make_notebooks.py --check   # exit 1 if an .ipynb no longer matches its .py
+```
+
+Until this split the notebook code lived as string literals inside a generator,
+which meant the actual code of the project was invisible in review — unreadable,
+ungreppable, and only diffable as escaped text. `verify_layouts.py` runs the
+`--check` as its first gate, so the two cannot drift silently.
 
 ## Running it
 
@@ -147,16 +169,21 @@ python build_dataset.py \
 
 Three things worth knowing before you touch this:
 
+- **`verify_layouts.py` is the regression gate**, five checks: the `.py` sources
+  match the committed `.ipynb`, and the notebooks pass in four payload layouts —
+  nested, flat+zip, server-extracted, and a faithful reproduction of the Kaggle
+  execution context. That last one exists because a bug that only manifests on
+  Kaggle is invisible to the other three: the setup cell once mixed `Path`
+  objects with a bare string, so `_c / "pathfix.py"` raised `TypeError` exactly
+  when only the `/kaggle/input/...` candidate existed — which is to say, always,
+  on Kaggle, and never locally. `pathfix.py` is deliberately lazy so a notebook
+  never pays for an archive it does not read; the flat layouts test that.
 - **`dir_mode` cannot nest folders.** Kaggle's API identifies uploads by basename
   only, so the payload is flattened and deep trees ship as `.zip`. Kaggle then
   auto-extracts an uploaded zip into a folder named after the zip — so an internal
   top-level directory doubles it (`SpaceXtract/SpaceXtract/`).
 - **A `KGAT_` key goes in `KAGGLE_API_TOKEN`, not `KAGGLE_KEY`.** With `KAGGLE_KEY`
   authentication succeeds and metadata calls work, but blob uploads 401.
-- **`verify_layouts.py` is the regression gate.** It runs all three notebooks
-  against the nested layout, the flat+zip layout, and the server-extracted layout.
-  `pathfix.py` is deliberately lazy so a notebook never pays for an archive it does
-  not read; that property is what the third layout tests.
 
 ## Sources
 
