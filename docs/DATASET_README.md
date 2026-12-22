@@ -1,7 +1,7 @@
 # Time Series Launch Telemetry
 
 Rocket-launch telemetry for time-series research, assembled and audited from three
-upstream GitHub repositories. **55 launches, 2,440,610 rows, 17 documented quality
+upstream GitHub repositories. **55 launches, 2,426,083 rows, 17 documented quality
 findings — 2 of them critical.**
 
 What distinguishes this dataset is not the rows, it is the audit. Every claim in
@@ -12,7 +12,7 @@ and ships the evidence.
 | | |
 |---|---|
 | **Launches** | 55 (48 + 7; the two sources cover disjoint flights) |
-| **Rows** | 2,440,610 |
+| **Rows** | 2,426,083 |
 | **Sampling** | ~30 fps raw (2,388,551 rows) + 1 Hz derived (23,378 rows) |
 | **Channels** | velocity, altitude, vertical/horizontal velocity, acceleration, downrange, flight-path angle, dynamic pressure |
 | **Extras** | 690 hand-marked flight events, 371 broadcast captions, atmospheric profiles |

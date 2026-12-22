@@ -1,0 +1,43 @@
+name: checks
+
+# The payload is not committed (it lives on Kaggle), so the payload-dependent
+# tests skip here and run locally instead. What this catches is the drift that
+# costs the most to notice late: generated notebooks diverging from their .py
+# sources, documentation numbers going stale, kernel metadata Kaggle will reject,
+# the atmosphere model regressing, and credentials appearing in tracked files.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: Generated notebooks match their .py sources
+        run: python make_notebooks.py --check
+
+      - name: Kernel metadata is pushable
+        run: python sync_kernels.py --check
+
+      - name: Tests (payload-dependent ones skip without the Kaggle payload)
+        run: pytest tests -q
+
+      - name: Atmosphere model against the published standard
+        run: python tests/test_coesa.py
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src

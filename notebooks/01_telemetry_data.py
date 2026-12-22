@@ -102,7 +102,28 @@ ROOT, DATA, QC = CTX.root, CTX.DATA, CTX.QC
 # mounted read-only at /kaggle/input/..., so writing to ROOT raises.
 OUT = Path(os.environ.get("LT_OUT", Path.cwd()))
 OUT.mkdir(parents=True, exist_ok=True)
-print(f"dataset root : {ROOT}  ({'nested' if CTX.nested else 'flat/Kaggle'} layout)")
+
+
+def _show(p) -> str:
+    """Render a path for display without leaking the author's home directory.
+
+    Committed notebook output is public. Absolute paths here exposed
+    /home/<user>/... and made the results unreadable on any other machine;
+    relative-where-possible keeps the information and drops the identity.
+    """
+    p = Path(p)
+    try:
+        r = os.path.relpath(p, Path.cwd())
+    except ValueError:
+        return str(p)
+    return r if not r.startswith("..") else str(p)
+
+# Show a path that survives being committed. Printing the resolved absolute root
+# put the author's home directory into results/; printing nothing hid which
+# layout was in use. Relative-to-cwd where possible keeps both facts and portability.
+_rel = os.path.relpath(ROOT, Path.cwd())
+print(f"dataset root : {_rel if not _rel.startswith('..') else ROOT}"
+      f"  ({'nested' if CTX.nested else 'flat/Kaggle'} layout)")
 print(f"pandas {pd.__version__} | numpy {np.__version__}")
 
 # --- tiny check harness used by every notebook ------------------------------
@@ -122,7 +143,7 @@ def summary(title="Checks", artifact=None):
     # Output section, where it is downloadable and proves what actually ran.
     if artifact:
         df.to_csv(OUT / artifact, index=False)
-        print(f"wrote {OUT / artifact}")
+        print(f"wrote {_show(OUT / artifact)}")
     if not df.passed.all():
         print(df[~df.passed].to_string(index=False))
         raise AssertionError(f"{(~df.passed).sum()} check(s) failed")
@@ -418,7 +439,7 @@ check("no NaN inside the mask, zeros outside it",
 # published dataset is the same array, produced by the same cell.
 np.savez_compressed(OUT / "model_array.npz", X=X, mask=mask,
                     launches=np.array(launches), channels=np.array(CH))
-print(f"saved {OUT/'model_array.npz'} ({(OUT/'model_array.npz').stat().st_size/1e6:.2f} MB)")
+print(f"saved {_show(OUT/'model_array.npz')} ({(OUT/'model_array.npz').stat().st_size/1e6:.2f} MB)")
 
 # %% [markdown]
 # ## Summary

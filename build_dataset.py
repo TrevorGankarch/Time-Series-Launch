@@ -667,6 +667,35 @@ def build_atmos_validation():
 
 
 # ---------------------------------------------------------------------------
+def write_census(out: Path) -> dict:
+    """Count rows in every shipped table and write qc/census.csv.
+
+    The README quotes a headline row count. Hand-written, it went stale by 14,527
+    rows against the payload it described. Emitting it means the number in the
+    README has an authoritative source that a check can compare against.
+    """
+    import pandas as pd
+    rows = []
+    for p in sorted(out.rglob("*")):
+        if not p.is_file() or p.suffix not in (".csv", ".parquet"):
+            continue
+        try:
+            if p.suffix == ".csv":
+                n = sum(1 for _ in open(p, "rb")) - 1
+            else:
+                n = len(pd.read_parquet(p))
+        except Exception:
+            continue
+        if n > 0:
+            rows.append({"path": str(p.relative_to(out)), "rows": n})
+    rows.sort(key=lambda r: -r["rows"])
+    n_launch = next((r["rows"] for r in rows if r["path"] == "index/launches.csv"), 0)
+    total_rows = sum(r["rows"] for r in rows)
+    (out / "qc").mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(rows).to_csv(out / "qc" / "census.csv", index=False)
+    return {"rows": total_rows, "tables": len(rows), "launches": n_launch}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--telemetry-data", required=True)
@@ -775,6 +804,10 @@ def main():
 
     total = sum(f.stat().st_size for f in out.rglob("*") if f.is_file())
     print(f"    payload: {total/1e6:.1f} MB")
+
+    census = write_census(out)
+    print(f"    census : {census['rows']:,} rows across {census['tables']} tables, "
+          f"{census['launches']} launches")
     if args.kaggle_staging:
         package_for_kaggle(out, Path(args.kaggle_staging))
     print("\nDone. Flags raised:", len(flags))

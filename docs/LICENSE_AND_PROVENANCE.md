@@ -87,7 +87,7 @@ amplifies whatever noise that leaves.
 
 | Check | Result |
 |---|---|
-| Source 1 raw → published `analysed.json` re-derived | 46/46 launches, velocity to <0.02% worst-case median |
+| Source 1 raw → published `analysed.json` re-derived | 46/46 launches, velocity median <0.0001%, worst case 0.017% |
 | COESA-1976 replacement for the unavailable `skaero` | all 8 layer base pressures to <0.032%; sea-level density 1.225 kg/m³ |
 | OCR pipeline end to end on synthetic frames | 220/220 fields correct |
 | Source 2 unit inference | 3 independent confirmations (see Q-API-01) |

@@ -6,7 +6,7 @@
 |---|---|
 | Name | Time Series Launch Telemetry |
 | Content | Rocket-launch telemetry read off SpaceX launch webcasts, plus derived physical channels |
-| Instances | 2,440,610 rows across 55 launches |
+| Instances | 2,426,083 rows across 55 launches |
 | Sampling | ~30 fps raw (non-uniform — see Q-TD-05) and 1 Hz derived |
 | Period | Source 1: 2013–2019 missions · Source 2: 2020 missions |
 | Languages | English (broadcast captions only) |

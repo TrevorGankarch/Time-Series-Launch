@@ -7,7 +7,10 @@ from jupyter_client.kernelspec import KernelSpecManager
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--only", default=None, help="substring filter on notebook name")
-ap.add_argument("--out", default="executed")
+ap.add_argument("--out", default="results",
+                    help="where the executed notebooks land; this repo commits "
+                         "results/, so the default keeps the evidence in step "
+                         "with the command that produced it")
 args = ap.parse_args()
 
 Path(args.out).mkdir(exist_ok=True)
